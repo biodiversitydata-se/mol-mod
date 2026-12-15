@@ -99,8 +99,8 @@ BLAST search
                 <p>
                     <b>Tip: </b>You may have to <b>scroll down and wait</b> for results to load.
                     Then tick a checkbox to (de)select a row, toggle +/- symbols to show/hide sequences,
-                    and click bottom <i>Show Bioatlas records</i> button to show occurrences of selected ASV:s in the Bioatlas.
-                    You can also download search results as Excel/CSV, and use <i>taxonID</i> column to link these to Bioatlas records.
+                    and click bottom <i>Show Occurrence records</i> button to show occurrences of selected ASV:s in the SBDI portal.
+                    You can also download search results as Excel/CSV, and use <i>taxonID</i> column to link these to occurrence records.
                 </p>
             </div>
         </div>
@@ -110,27 +110,28 @@ BLAST search
 
 {% if rform %}
 <div class='container' id='result'>
-    <form action={{ rform.batch_url }} method='post' id='rform' name='rform'>
-        {{ rform.csrf_token }}
-        <div class='row'>
-            <div class='col-md-12'>
-                <hr>
-                <table id='blast_result_table' class='table'>
-                    <thead>
-                        <tr>
-                            <th style="text-align: center"><input type="checkbox" id="select_all" /></th>
-                            <th>taxonID (Bioatlas link)</th>
-                            <th>Query</th>
-                            <th>Subject</th>
-                            <th>Id (%)</th>
-                            <th>Cov (%)</th>
-                            <th>E-value</th>
-                            <th>Subject sequence</th>
-                        </tr>
-                    </thead>
-                </table>
-            </div>
+    <div class='row'>
+        <div class='col-md-12'>
+            <hr>
+            <table id='blast_result_table' class='table'>
+                <thead>
+                    <tr>
+                        <th style="text-align: center"><input type="checkbox" id="select_all" /></th>
+                        <th>taxonID (occurrence link)</th>
+                        <th>Query</th>
+                        <th>Subject</th>
+                        <th>Id (%)</th>
+                        <th>Cov (%)</th>
+                        <th>E-value</th>
+                        <th>Subject sequence</th>
+                    </tr>
+                </thead>
+            </table>
         </div>
+    </div>
+    {# The table is kept outside the form so that DataTables controls (e.g. the
+       page length menu) are not submitted as query parameters #}
+    <form action="{{ rform.batch_url }}" method='get' id='rform' name='rform'>
         {% include "sbdi_post.html" %}
     </form>
 </div>

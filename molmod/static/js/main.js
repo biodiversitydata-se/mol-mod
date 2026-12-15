@@ -1,4 +1,10 @@
 /* Changes may require cache bypass, in Chrome/Mac: shift + cmd + r */
+
+// Max no. of ASV:s that can be sent in one GET request to the occurrence
+// search page (one repeated taxonId param per ASV); longer URLs are rejected
+// by the server (414 URI Too Long)
+var MAX_TAXON_IDS = 150;
+
 $(document).ready(function() {
 
     switch(page) {
@@ -206,7 +212,7 @@ $(document).ready(function() {
                 }
             });
 
-            // Prepare ASV id:s and POST to Bioatlas
+            // Prepare ASV id:s and send them as GET params to the occurrence search
             $('#rform').on('submit', function(e) {
                 e.preventDefault();
 
@@ -218,25 +224,43 @@ $(document).ready(function() {
                 ids = ids.filter(function(item, i, ids) {
                     return i == ids.indexOf(item);
                 });
-                // Add IDs to hidden textarea, one row per ID
-                $('#raw_names').val(ids.join('\n'));
+
+                // Remove any previously added hidden taxonId fields
+                $('#rform').find('input[name="taxonId"]').remove();
+
+                // Add one hidden input named 'taxonId' per selected id
+                ids.forEach(function(id) {
+                    $('<input>').attr({
+                        type: 'hidden',
+                        name: 'taxonId',
+                        value: id
+                    }).appendTo('#rform');
+                });
 
                 // Warn and abort if no selection has been made in table
-                if (!$('#raw_names').val()) {
+                if (ids.length == 0) {
                     $('#dtbl_err_container').html('Please, select at least one row. ');
                     $('#dtbl_err_container').removeClass('hiddenElem');
                     $('.table tr td:first-child').addClass('visHlpElem');
                     return false;
                 }
 
-                // Simulate Bioatlas 503: Service Unavailable
+                // Warn and abort if too many rows are selected
+                if (ids.length > MAX_TAXON_IDS) {
+                    $('#dtbl_err_container').html('Please, select at most ' + MAX_TAXON_IDS +
+                                                  ' rows (you selected ' + ids.length + '). ');
+                    $('#dtbl_err_container').removeClass('hiddenElem');
+                    return false;
+                }
+
+                // Simulate occurrence search 503: Service Unavailable
                 // (batchUrl otherwise passed via <script> in template)
                 // batchUrl = 'https://httpbin.org/status/503';
 
-                // Check Bioatlas status before submission
+                // Check occurrence search status before submission
                 checkExternalPage(batchUrl, function (isAvailable) {
                     if (!isAvailable) {
-                        msg = 'Sorry, but the Bioatlas server is not responding right now. ' +
+                        msg = 'Sorry, but the occurrence search is not responding right now. ' +
                               'Please, try again later.'
                         $('#dtbl_err_container').html(msg);
                         $('#dtbl_err_container').removeClass('hiddenElem');
@@ -396,7 +420,7 @@ function makeResultTbl(url, columns) {
             $('#dtbl_err_container').html('Sorry, something unexpected happened during the search. '
             + 'Please <a href="' + sbdiContactPage + '">contact SBDI support</a> if this error persists.');
 
-            // Disable Bioatlas POST option and data export
+            // Disable occurrence search option and data export
             $("#show_occurrences").prop("disabled",true);
             dTbl.buttons().disable();
         })
@@ -406,11 +430,11 @@ function makeResultTbl(url, columns) {
         ajax: {
             url: url,
             type: 'POST',
-            // Disable Bioatlas POST option and data export if no results found
+            // Disable occurrence search option and data export if no results found
             dataSrc: function ( json ) {
                 // If (no errors but) no results were found
                 if (json.data.length < 1) {
-                    // Disable Bioatlas POST option and data export
+                    // Disable occurrence search option and data export
                     $("#show_occurrences").prop("disabled",true);
                     dTbl.buttons().disable();
                 }
