@@ -12,7 +12,7 @@
                     <i class="fas fa-arrow-circle-right"></i>&nbsp;All SBDI tools
                 </a>
                 <br>
-                <a class="hidden-xs" href="https://docs.biodiversitydata.se/support/">
+                <a class="hidden-xs" href="{{ sbdi_contact_page }}">
                     <i class="fas fa-arrow-circle-right"></i>&nbsp;Support form
                 </a>
             </div>
@@ -42,7 +42,7 @@
                         <a class="nav" href="https://biodiversitydata.se/explore-data/">All SBDI tools</a>
                     </li>
                     <li class="nav visible-xs-inline">
-                        <a class="nav" href="https://docs.biodiversitydata.se/support/">Support form</a>
+                        <a class="nav" href="{{ sbdi_contact_page }}">Support form</a>
                     </li>
                     {% if firstname %}
                         <li class="nav"><a class="nav" href="/logout">Log out {{firstname}}</a></li>

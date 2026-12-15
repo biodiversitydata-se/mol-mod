@@ -212,7 +212,7 @@ $(document).ready(function() {
                 }
             });
 
-            // Prepare ASV id:s and POST to Bioatlas
+            // Prepare ASV id:s and send them as GET params to the occurrence search
             $('#rform').on('submit', function(e) {
                 e.preventDefault();
 
@@ -253,14 +253,14 @@ $(document).ready(function() {
                     return false;
                 }
 
-                // Simulate Bioatlas 503: Service Unavailable
+                // Simulate occurrence search 503: Service Unavailable
                 // (batchUrl otherwise passed via <script> in template)
                 // batchUrl = 'https://httpbin.org/status/503';
 
-                // Check Bioatlas status before submission
+                // Check occurrence search status before submission
                 checkExternalPage(batchUrl, function (isAvailable) {
                     if (!isAvailable) {
-                        msg = 'Sorry, but the Bioatlas server is not responding right now. ' +
+                        msg = 'Sorry, but the occurrence search is not responding right now. ' +
                               'Please, try again later.'
                         $('#dtbl_err_container').html(msg);
                         $('#dtbl_err_container').removeClass('hiddenElem');
@@ -420,7 +420,7 @@ function makeResultTbl(url, columns) {
             $('#dtbl_err_container').html('Sorry, something unexpected happened during the search. '
             + 'Please <a href="' + sbdiContactPage + '">contact SBDI support</a> if this error persists.');
 
-            // Disable Bioatlas POST option and data export
+            // Disable occurrence search option and data export
             $("#show_occurrences").prop("disabled",true);
             dTbl.buttons().disable();
         })
@@ -430,11 +430,11 @@ function makeResultTbl(url, columns) {
         ajax: {
             url: url,
             type: 'POST',
-            // Disable Bioatlas POST option and data export if no results found
+            // Disable occurrence search option and data export if no results found
             dataSrc: function ( json ) {
                 // If (no errors but) no results were found
                 if (json.data.length < 1) {
-                    // Disable Bioatlas POST option and data export
+                    // Disable occurrence search option and data export
                     $("#show_occurrences").prop("disabled",true);
                     dTbl.buttons().disable();
                 }
