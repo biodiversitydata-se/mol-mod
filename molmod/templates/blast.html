@@ -132,7 +132,7 @@ BLAST search
     {# The table is kept outside the form so that DataTables controls (e.g. the
        page length menu) are not submitted as query parameters #}
     <form action="{{ rform.batch_url }}" method='get' id='rform' name='rform'>
-        {% include "sbdi_post.html" %}
+        {% include "show_occurrences.html" %}
     </form>
 </div>
 {% endif %}
