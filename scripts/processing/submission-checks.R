@@ -40,6 +40,11 @@ fix_line <- function(table, field, old, new, reason) {
   sprintf('change_value(%s, "%s", "%s", "%s", "%s")', table, field, old, new, reason)
 }
 
+# Shorten long values for one-line messages
+strtrim_dots <- function(x, width) {
+  ifelse(nchar(x) > width, paste0(substr(x, 1, width - 1), "…"), x)
+}
+
 # Compare a pair of submitted values (e.g. primer name and sequence) with the
 # pairs already in the database (ignoring upper/lower case in names). 'fields'
 # are the column names in 'table'; 'labels' are readable names for messages
@@ -245,7 +250,7 @@ run_submission_checks <- function(event, dna, asv, occurrence, marker,
     if (length(vals) > 1) {
       add("REVIEW", "samples", sprintf(
         "%s has %d different values (possible Excel autofill?): %s", col, length(vals),
-        paste(head(vals, 5), collapse = " | ")
+        paste(strtrim_dots(head(vals, 3), 40), collapse = " | ")
       ), sprintf('# If wrong: change_value(event, "%s", <old>, <new>, <reason>)', col))
     }
   }
