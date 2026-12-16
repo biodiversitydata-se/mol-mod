@@ -35,35 +35,44 @@ lines; R does not strip comments after a value.
 `~/.Renviron` is read only by R. `ampliseq-hpc.sh` reads shell variables
 (`AMPLISEQ_*`, see below), which are only needed to change its defaults.
 
-**SSH** aliases in `~/.ssh/config`; the defaults are for Dardel (PDC):
+**SSH** alias in `~/.ssh/config`; the defaults are for Arrhenius (NAISS):
 
 ```
-Host dardel
+Host arrhenius
   User <user>
-  Hostname dardel.pdc.kth.se
-Host dardel-ft
-  User <user>
-  Hostname dardel-ftn01.pdc.kth.se
+  Hostname login.hpc.arrhenius.naiss.se
+  ControlMaster auto
+  ControlPath ~/.ssh/cm-%r@%h:%p
+  ControlPersist 12h
 ```
 
-PDC only accepts IP addresses registered in its
-[login portal](https://loginportal.pdc.kth.se/) ("unauthorized system" means
-the current address must be added).
+Arrhenius asks for a verification code (2FA) at each login, which the script
+cannot answer. The `Control*` lines let it reuse a connection opened by hand:
+run `ssh -N -f arrhenius` (asks for the code; lasts 12 hours) before using
+the script, and `ssh -O exit arrhenius` to close it.
 
-**On the cluster**, all runs share one Nextflow environment file (default
-`~/SBDI/asv-portal/nxf_env`) that keeps Nextflow and container files in
-project storage:
+**On the cluster**, `~/SBDI` is a link to the project's folder
+(`/nobackup/proj/disk/<project>/shared/projects/sbdi`), with
+`asv-portal/initial-annotations/`, `asv-portal/annotation-updates/` and one
+shared Nextflow environment file, `asv-portal/nxf_env_arrhenius`, that keeps
+Nextflow files and container images in project storage (Apptainer on
+Arrhenius cannot run images from `/home`):
 
 ```sh
 export NXF_OPTS='-Xms1g -Xmx4g'
-export NXF_HOME='<project storage>/asv-portal/nxf_files'
-export APPTAINER_CACHEDIR="$NXF_HOME/cache/apptainer"
-export NXF_SINGULARITY_CACHEDIR="$NXF_HOME/cache/singularity"
-export SINGULARITY_CACHEDIR="$NXF_SINGULARITY_CACHEDIR"
-export TMPDIR="$NXF_HOME/tmp"
-export APPTAINER_TMPDIR="$TMPDIR"
-export SINGULARITY_TMPDIR="$TMPDIR"
+export NXF_HOME='/nobackup/proj/disk/<project>/shared/projects/sbdi/asv-portal/nxf_files_arrhenius'
+export NXF_APPTAINER_CACHEDIR="$NXF_HOME/apptainer"
+export APPTAINER_CACHEDIR="$NXF_HOME/apptainer-cache"
 ```
+
+Do not set `TMPDIR` there: the Slurm jobs inherit it, and the `naiss`
+profile uses the node-local `TMPDIR`.
+
+Nextflow also reads `$NXF_HOME/config` for every run. It holds workarounds
+that apply to all datasets; currently that the `FORMAT_TAXONOMY*` steps take
+their image from Docker Hub
+(`ext.singularity_pull_docker_container = true`), because
+`containers.biocontainers.pro` serves an expired certificate.
 
 Optional: `alias ampliseq-hpc=/path/to/mol-mod/scripts/processing/ampliseq-hpc.sh`
 in `~/.bash_profile`.
@@ -110,19 +119,30 @@ re-annotations.
 dataset, with all output in `run.log`. `-resume` means `start` also continues
 a failed run. `fetch` will not overwrite `input/annotation.tsv` without `-f`.
 
-Defaults (Dardel), overridable as shell variables:
+Defaults (Arrhenius), overridable as shell variables:
 
 | Variable | Default |
 | --- | --- |
 | `AMPLISEQ_CONFIG_DIR` | `ampliseq` (set the same in `~/.Renviron` if changed) |
-| `AMPLISEQ_SSH_HOST` / `AMPLISEQ_TRANSFER_HOST` | `dardel` / `dardel-ft` |
+| `AMPLISEQ_SSH_HOST` / `AMPLISEQ_TRANSFER_HOST` | `arrhenius` / `arrhenius` |
 | `AMPLISEQ_REMOTE_DIR` | `SBDI/asv-portal/initial-annotations` (relative to remote home) |
-| `AMPLISEQ_NXF_ENV` | `SBDI/asv-portal/nxf_env` |
-| `AMPLISEQ_MODULES` | `PDC nextflow/25.10.4 apptainer java/17` |
-| `AMPLISEQ_PROFILE` | `pdc_kth` |
+| `AMPLISEQ_NXF_ENV` | `SBDI/asv-portal/nxf_env_arrhenius` |
+| `AMPLISEQ_MODULES` | `Nextflow/25.10.6-eb` (loads Java; Apptainer needs no module) |
+| `AMPLISEQ_PROFILE` | `naiss` |
 
-To move to another cluster (e.g. Arrhenius, profile `naiss`), change these
-defaults and create the environment file there.
+The `naiss` profile (nf-core/configs) submits each task to Slurm, billed to
+`project:` in `params.yaml`. On Arrhenius this must be the CPU account,
+`<NAISS project>-cpu`: the profile only applies its CPU settings to names
+ending in `-cpu`.
+
+`push` also copies `ampliseq/nextflow.config` if present; Nextflow reads it
+from the launch directory (e.g. for more memory for a process).
+
+Use ampliseq 2.18.0 (the portal needs `--sbdiexport`, removed in 3.0), also
+for COI. Older releases do not run on Arrhenius as they are: with the
+`apptainer` engine they pull Docker Hub images that have been removed, and
+2.12.0 also fails with Nextflow 25.10 and cannot download COIDB 221216 from
+`figshare.scilifelab.se`.
 
 **Troubleshooting**
 
@@ -133,7 +153,10 @@ defaults and create the environment file there.
 - `retries: 1` on a task is normal. If the run fails, read the end of
   `run.log`, fix, and `start` again.
 - Jobs rejected for the account: check `NAISS_PROJECT` / `project:` in
-  `params.yaml`.
+  `params.yaml` (`-cpu` suffix on Arrhenius).
+- "Cannot switch to revision": the pipeline copy in `NXF_HOME/assets` has
+  files git does not know (e.g. copied from another cluster); use a clean
+  `NXF_HOME`.
 
 ## Taxonomy corrections
 

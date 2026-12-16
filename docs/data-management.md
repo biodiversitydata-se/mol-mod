@@ -62,7 +62,8 @@ folder per dataset, outside the repository:
    `change_value()` or `record_change()` (applied in the second pass).
    Corrections that must affect the annotation (e.g. ASVs to exclude) go in
    section 1 or the input data instead.
-4. **Annotate** on the HPC cluster, from the dataset folder:
+4. **Annotate** on the HPC cluster (Arrhenius; open the shared ssh
+   connection first, see the README), from the dataset folder:
    ```sh
    ampliseq-hpc.sh push     # copy params.yaml and fasta to the cluster
    ampliseq-hpc.sh start    # run ampliseq in a detached screen session
@@ -212,7 +213,9 @@ reference database:
    ```sh
    make fasta ref="SBDI-GTDB-R07-RS207-1" target="16S rRNA"
    ```
-2. **Annotate** with [nf-core/ampliseq](https://nf-co.re/ampliseq).
+2. **Annotate** with [nf-core/ampliseq](https://nf-co.re/ampliseq), using
+   `ampliseq-hpc.sh` with
+   `AMPLISEQ_REMOTE_DIR=SBDI/asv-portal/annotation-updates`.
 3. **Add target prediction fields** with
    `scripts/processing/reannotation-processing.R` (also applies PR2/COIDB
    corrections) or by hand from `scripts/processing/output/reannotation.xlsx`.

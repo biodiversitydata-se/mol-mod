@@ -5,7 +5,8 @@
 # output/<datasetID>.fasta.
 #
 # Usage: ampliseq-hpc.sh push|start|status|fetch [-f]
-#   push    create the remote dataset folder and copy params.yaml and the fasta
+#   push    create the remote dataset folder and copy params.yaml, the fasta
+#           and, if present, nextflow.config (launch-directory overrides)
 #   start   start ampliseq in a detached screen session on the login node
 #           (log in run.log; always with -resume, so it also continues a
 #           failed or interrupted run)
@@ -17,30 +18,31 @@
 #           the PR2 genus/species corrections). ampliseq writes these when
 #           classifying with DADA2, so there are none for SINTAX (COI) runs.
 #
-# Defaults are for Dardel (PDC). Settings can be overridden with environment
-# variables; paths on the cluster are relative to the remote home directory:
+# Defaults are for Arrhenius (NAISS). Settings can be overridden with
+# environment variables; paths on the cluster are relative to the remote home
+# directory:
 #   AMPLISEQ_CONFIG_DIR     local folder with params.yaml (default: ampliseq)
-#   AMPLISEQ_SSH_HOST       ssh host for commands (default: dardel)
-#   AMPLISEQ_TRANSFER_HOST  ssh host for file transfer (default: dardel-ft)
+#   AMPLISEQ_SSH_HOST       ssh host for commands (default: arrhenius)
+#   AMPLISEQ_TRANSFER_HOST  ssh host for file transfer (default: arrhenius)
 #   AMPLISEQ_REMOTE_DIR     parent folder of dataset folders
 #                           (default: SBDI/asv-portal/initial-annotations)
 #   AMPLISEQ_NXF_ENV        shared Nextflow environment file
-#                           (default: SBDI/asv-portal/nxf_env)
+#                           (default: SBDI/asv-portal/nxf_env_arrhenius)
 #   AMPLISEQ_MODULES        modules to load
-#                           (default: PDC nextflow/25.10.4 apptainer java/17)
-#   AMPLISEQ_PROFILE        Nextflow profile (default: pdc_kth)
+#                           (default: Nextflow/25.10.6-eb)
+#   AMPLISEQ_PROFILE        Nextflow profile (default: naiss)
 set -euo pipefail
 
 config_dir="${AMPLISEQ_CONFIG_DIR:-ampliseq}"
-ssh_host="${AMPLISEQ_SSH_HOST:-dardel}"
-transfer_host="${AMPLISEQ_TRANSFER_HOST:-dardel-ft}"
+ssh_host="${AMPLISEQ_SSH_HOST:-arrhenius}"
+transfer_host="${AMPLISEQ_TRANSFER_HOST:-arrhenius}"
 remote_parent="${AMPLISEQ_REMOTE_DIR:-SBDI/asv-portal/initial-annotations}"
-nxf_env="${AMPLISEQ_NXF_ENV:-SBDI/asv-portal/nxf_env}"
-modules="${AMPLISEQ_MODULES:-PDC nextflow/25.10.4 apptainer java/17}"
-profile="${AMPLISEQ_PROFILE:-pdc_kth}"
+nxf_env="${AMPLISEQ_NXF_ENV:-SBDI/asv-portal/nxf_env_arrhenius}"
+modules="${AMPLISEQ_MODULES:-Nextflow/25.10.6-eb}"
+profile="${AMPLISEQ_PROFILE:-naiss}"
 
 usage() {
-  sed -n '7,18p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '7,19p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -68,9 +70,11 @@ case "$cmd" in
     if ssh "${ssh_opts[@]}" "$ssh_host" "test -d '$remote_dir/results'"; then
       echo "Warning: $remote_dir/results already exists on $ssh_host; start will resume that run." >&2
     fi
+    files=("$params" "$fasta")
+    [[ -f "$config_dir/nextflow.config" ]] && files+=("$config_dir/nextflow.config")
     ssh "${ssh_opts[@]}" "$ssh_host" "mkdir -p '$remote_dir'"
-    scp "${ssh_opts[@]}" "$params" "$fasta" "$transfer_host:$remote_dir/"
-    echo "Copied params.yaml and $fasta_name to $ssh_host:$remote_dir"
+    scp "${ssh_opts[@]}" "${files[@]}" "$transfer_host:$remote_dir/"
+    echo "Copied ${files[*]##*/} to $ssh_host:$remote_dir"
     ;;
 
   start)
