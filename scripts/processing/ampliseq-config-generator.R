@@ -55,7 +55,7 @@ marker_presets <- list(
   list(
     pattern = "^16S",
     options = list(),
-    fallback = list(db = "SBDI-GTDB-R11-RS232-1", classifier = "DADA2:assignTaxonomy",
+    fallback = list(db = "SBDI-GTDB-R10-RS226-2", classifier = "DADA2:assignTaxonomy",
                     options = NA, algo = "Ampliseq v2.18.0")
   ),
   list(
