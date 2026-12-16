@@ -147,9 +147,9 @@ Once the dataset is published in GBIF, include it in BLAST, filter search,
 About stats and the Download page:
 ```sh
 make status pid=3 status=1 ipt=kth-2013-baltic-18s
-make stats
 make blastdb
 ```
+`make status` also refreshes the materialised views, as `make stats` does.
 
 ### Dataset exports
 
