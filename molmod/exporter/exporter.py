@@ -96,6 +96,27 @@ def get_eml_file(ipt_resource_id, dir):
         return False
 
 
+def get_gbif_key_from_ipt(ipt_resource_id):
+    """
+    Returns the GBIF dataset key of an IPT resource from the IPT inventory,
+    or None. The inventory lists the key as soon as the resource is
+    registered, whereas the EML only includes it from the next publication.
+    """
+    ipt_base_url = os.getenv('IPT_BASE_URL')
+    try:
+        response = requests.get(f'{ipt_base_url}/inventory/dataset',
+                                timeout=60)
+        response.raise_for_status()
+        resources = response.json().get('registeredResources', [])
+    except (requests.RequestException, ValueError) as err:
+        logging.warning("Could not read IPT inventory: %s", err)
+        return None
+    for res in resources:
+        if res.get('eml', '').endswith(f'r={ipt_resource_id}'):
+            return res.get('gbifKey')
+    return None
+
+
 def get_ds_meta(uuid):
     """
     Requests main metadata items for a dataset from the GBIF API. Most of it
@@ -214,8 +235,10 @@ def make_readme(ipt_resource_id, dir):
 
     Title, citation, version and license all come from the EML, so the README
     always matches the exported IPT version. Only the dataset DOI is fetched
-    from the GBIF API, since it is not part of the IPT EML; a failure there
-    (e.g. GBIF maintenance) leaves DOI as 'N/A' rather than aborting export.
+    from the GBIF API, since it is not part of the IPT EML. The GBIF key comes
+    from the EML or, for a version published before registration, from the
+    IPT inventory. A failure there (e.g. GBIF maintenance) leaves DOI as 'N/A'
+    rather than aborting export.
     """
     destination_path = os.path.join(dir, 'README.txt')
     eml_path = os.path.join(dir, 'eml.xml')
@@ -235,6 +258,9 @@ def make_readme(ipt_resource_id, dir):
         return False
 
     doi = 'N/A'
+    if not meta['uuid']:
+        # First version published before GBIF registration
+        meta['uuid'] = get_gbif_key_from_ipt(ipt_resource_id)
     if meta['uuid']:
         data = get_ds_meta(meta['uuid'])
         if data and data.get('doi'):
@@ -243,7 +269,8 @@ def make_readme(ipt_resource_id, dir):
             logging.warning("Could not fetch DOI from GBIF for %s",
                             ipt_resource_id)
     else:
-        logging.warning("No UUID in EML for %s; DOI left as N/A",
+        logging.warning("No UUID in EML or IPT inventory for %s; "
+                        "DOI left as N/A",
                         ipt_resource_id)
 
     with open(template_path, 'r', encoding='utf-8') as readme:
