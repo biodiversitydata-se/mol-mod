@@ -104,7 +104,8 @@ if __name__ == '__main__':
                         help="in_bioatlas value to be set: 0=False, 1=True")
     PARSER.add_argument('--ruid', nargs='?', type=str,
                         help="bioatlas_resource_uid value to be set, "
-                             "e.g. 'dr10'")
+                             "e.g. 'dr10' (old Bioatlas only; no longer "
+                             "used)")
     PARSER.add_argument('--ipt', nargs='?', type=str,
                         help="ipt_resource_id value to be set, "
                              "e.g. 'kth-2013-baltic-18s'")

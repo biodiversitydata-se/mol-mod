@@ -136,7 +136,8 @@ conflict-dry-import:
 	python3 ./scripts/import_excel.py $(file) -v --dry-run --allow-conflicts
 
 # Update dataset status
-# Example: make status pid=3 status=1 ruid=dr963 ipt=kth-2013-baltic-18s
+# Example: make status pid=3 status=1 ipt=kth-2013-baltic-18s
+# (ruid=drXXX, the Bioatlas resource ID, is no longer used and can be left out)
 status:
 	python3 ./scripts/update_bas_status.py --pid $(pid) --status $(status) \
 		--ruid $(ruid) --ipt $(ipt) -v
