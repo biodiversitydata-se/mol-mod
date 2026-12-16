@@ -68,7 +68,7 @@ folder per dataset, outside the repository:
    ampliseq-hpc.sh push     # copy params.yaml and fasta to the cluster
    ampliseq-hpc.sh start    # run ampliseq in a detached screen session
    ampliseq-hpc.sh status   # repeat until annotation.tsv is present
-   ampliseq-hpc.sh fetch    # copy annotation.tsv (and ASV_tax.*.tsv) to input/
+   ampliseq-hpc.sh fetch    # write input/annotation.tsv (and copy ASV_tax.*.tsv)
    ```
 5. **Second pass:** source the script again. It writes
    `output/<datasetID>-adm.tar.gz`, `output/changes.txt` and, if data were

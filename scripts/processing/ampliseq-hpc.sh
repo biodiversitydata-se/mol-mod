@@ -10,13 +10,16 @@
 #   start   start ampliseq in a detached screen session on the login node
 #           (log in run.log; always with -resume, so it also continues a
 #           failed or interrupted run)
-#   status  show the screen session, the end of run.log and whether
-#           annotation.tsv exists
-#   fetch   copy results/SBDI/annotation.tsv to input/annotation.tsv
-#           (-f to overwrite an existing file), plus the DADA2 taxonomy
-#           tables results/dada2/ASV_tax.*.tsv if present (used to check
-#           the PR2 genus/species corrections). ampliseq writes these when
-#           classifying with DADA2, so there are none for SINTAX (COI) runs.
+#   status  show the screen session, the end of run.log and whether the
+#           run has completed
+#   fetch   write input/annotation.tsv (-f to overwrite an existing file):
+#           ampliseq 2.x: copy results/SBDI/annotation.tsv;
+#           ampliseq 3.x (no SBDI export): copy the taxonomy, reference and
+#           barrnap files to input/ampliseq/ and build the table from them
+#           with ampliseq-sbdi-annotation.R.
+#           Also copies the DADA2 taxonomy tables results/dada2/ASV_tax.*.tsv
+#           to input/ if present (used to check the PR2 genus/species
+#           corrections); there are none for SINTAX (COI) runs.
 #
 # Defaults are for Arrhenius (NAISS). Settings can be overridden with
 # environment variables; paths on the cluster are relative to the remote home
@@ -28,8 +31,11 @@
 #                           (default: SBDI/asv-portal/initial-annotations)
 #   AMPLISEQ_NXF_ENV        shared Nextflow environment file
 #                           (default: SBDI/asv-portal/nxf_env_arrhenius)
-#   AMPLISEQ_MODULES        modules to load
-#                           (default: Nextflow/25.10.6-eb)
+#   AMPLISEQ_MODULES        modules to load (default: Nextflow/25.10.6-eb
+#                           for ampliseq 2.x, Java/21.0.11-bdist for 3.x)
+#   AMPLISEQ_NXF_LAUNCHER   Nextflow launcher for ampliseq 3.x
+#                           (default: SBDI/asv-portal/bin/nextflow)
+#   AMPLISEQ_NXF_VER        Nextflow version for ampliseq 3.x (default: 26.10.8)
 #   AMPLISEQ_PROFILE        Nextflow profile (default: naiss)
 set -euo pipefail
 
@@ -38,11 +44,10 @@ ssh_host="${AMPLISEQ_SSH_HOST:-arrhenius}"
 transfer_host="${AMPLISEQ_TRANSFER_HOST:-arrhenius}"
 remote_parent="${AMPLISEQ_REMOTE_DIR:-SBDI/asv-portal/initial-annotations}"
 nxf_env="${AMPLISEQ_NXF_ENV:-SBDI/asv-portal/nxf_env_arrhenius}"
-modules="${AMPLISEQ_MODULES:-Nextflow/25.10.6-eb}"
 profile="${AMPLISEQ_PROFILE:-naiss}"
 
 usage() {
-  sed -n '7,19p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '7,22p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -60,7 +65,19 @@ version="$(sed -n 's/^# ampliseq_version: *//p' "$params")"
 [[ "$dataset_id" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Error: unexpected input_fasta in $params: '$fasta_name'" >&2; exit 1; }
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Error: no valid '# ampliseq_version:' line in $params" >&2; exit 1; }
 
+# ampliseq 3.1+ needs Nextflow >= 26.04, for which Arrhenius has no module:
+# 3.x runs use the Nextflow launcher in project storage, which downloads the
+# version given in NXF_VER
+if [[ "${version%%.*}" -ge 3 ]]; then
+  modules="${AMPLISEQ_MODULES:-Java/21.0.11-bdist}"
+  nextflow_cmd="NXF_VER=${AMPLISEQ_NXF_VER:-26.10.8} ~/${AMPLISEQ_NXF_LAUNCHER:-SBDI/asv-portal/bin/nextflow}"
+else
+  modules="${AMPLISEQ_MODULES:-Nextflow/25.10.6-eb}"
+  nextflow_cmd="nextflow"
+fi
+
 remote_dir="$remote_parent/$dataset_id"
+script_dir="$(cd "$(dirname "$0")" && pwd)"
 ssh_opts=(-o ConnectTimeout=20)
 
 case "$cmd" in
@@ -90,7 +107,7 @@ if screen -ls | grep -q '[.]$dataset_id[[:space:]]'; then
   exit 1
 fi
 # All output, including module load notices, goes to run.log
-screen -dmS '$dataset_id' bash -lc "{ module load $modules && source ~/'$nxf_env' && nextflow run nf-core/ampliseq -r $version -profile $profile -params-file params.yaml -resume; } > run.log 2>&1"
+screen -dmS '$dataset_id' bash -lc "{ module load $modules && source ~/'$nxf_env' && $nextflow_cmd run nf-core/ampliseq -r $version -profile $profile -params-file params.yaml -resume; } > run.log 2>&1"
 sleep 2
 screen -ls | grep '[.]$dataset_id[[:space:]]' || { echo "Error: screen session did not start" >&2; exit 1; }
 # Screen sessions only exist on the login node they were started on
@@ -111,10 +128,10 @@ elif screen -ls | grep -q '[.]$dataset_id[[:space:]]'; then
 else
   echo "Screen session '$dataset_id': not running"
 fi
-if [[ -f results/SBDI/annotation.tsv ]]; then
-  echo "results/SBDI/annotation.tsv: present (\$(wc -l < results/SBDI/annotation.tsv) lines)"
+if grep -q 'Pipeline completed successfully' run.log 2>/dev/null; then
+  echo "Run: completed successfully; next: fetch"
 else
-  echo "results/SBDI/annotation.tsv: not yet present"
+  echo "Run: not completed"
 fi
 if [[ -f run.log ]]; then
   echo "--- end of run.log"
@@ -129,9 +146,23 @@ EOF
       echo "Error: $target already exists; use 'fetch -f' to overwrite" >&2
       exit 1
     fi
+    if ! ssh "${ssh_opts[@]}" "$transfer_host" "grep -q 'Pipeline completed successfully' '$remote_dir/run.log'"; then
+      echo "Error: the run has not completed successfully (see status)" >&2
+      exit 1
+    fi
     mkdir -p input
-    scp "${ssh_opts[@]}" "$transfer_host:$remote_dir/results/SBDI/annotation.tsv" "$target"
-    echo "Fetched $target ($(wc -l < "$target") lines)"
+    if [[ "${version%%.*}" -lt 3 ]]; then
+      scp "${ssh_opts[@]}" "$transfer_host:$remote_dir/results/SBDI/annotation.tsv" "$target"
+      echo "Fetched $target ($(wc -l < "$target") lines)"
+    else
+      # Files read by ampliseq-sbdi-annotation.R, in their results/ subfolders
+      rm -rf input/ampliseq
+      mkdir -p input/ampliseq
+      ssh "${ssh_opts[@]}" "$transfer_host" "cd '$remote_dir/results' && tar cf - \$(ls -d assignsh/ASV_tax_species_SH*.tsv dada2/ASV_tax*.tsv dada2/ref_taxonomy*.txt sintax/ASV_tax_sintax.*.tsv sintax/ref_taxonomy*.txt barrnap/summary.tsv 2>/dev/null)" \
+        | tar xf - -C input/ampliseq
+      cut_its="$(sed -n 's/^cut_its: *"\(.*\)"$/\1/p' "$params")"
+      Rscript "$script_dir/ampliseq-sbdi-annotation.R" input/ampliseq "$target" "$version" "${cut_its:-none}"
+    fi
     if scp -q "${ssh_opts[@]}" "$transfer_host:$remote_dir/results/dada2/ASV_tax.*.tsv" input/ 2>/dev/null; then
       echo "Fetched DADA2 taxonomy table(s): $(cd input && ls ASV_tax.*.tsv | tr '\n' ' ')"
     fi

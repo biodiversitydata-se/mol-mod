@@ -12,6 +12,7 @@ describes the scripts, their setup and their checks.
 | `asv-input-processing.R` | Main script; a dated copy is kept with each dataset |
 | `ampliseq-config-generator.R` | Writes `ampliseq/params.yaml` (sourced by the main script) |
 | `ampliseq-hpc.sh` | Runs ampliseq on the cluster: `push`, `start`, `status`, `fetch` |
+| `ampliseq-sbdi-annotation.R` | Builds `annotation.tsv` from ampliseq 3.x output (run by `fetch`) |
 | `submission-checks.R` | Lists likely mistakes in the submitted data for review (sourced) |
 | `change-log.R` | Logs corrections of the provider's data: `change_value()`, `record_change()` (sourced) |
 | `changes-email-generator.R`, `changes-email-template.html` | Draft email asking the provider to confirm the changes before import (sourced) |
@@ -127,7 +128,9 @@ Defaults (Arrhenius), overridable as shell variables:
 | `AMPLISEQ_SSH_HOST` / `AMPLISEQ_TRANSFER_HOST` | `arrhenius` / `arrhenius` |
 | `AMPLISEQ_REMOTE_DIR` | `SBDI/asv-portal/initial-annotations` (relative to remote home) |
 | `AMPLISEQ_NXF_ENV` | `SBDI/asv-portal/nxf_env_arrhenius` |
-| `AMPLISEQ_MODULES` | `Nextflow/25.10.6-eb` (loads Java; Apptainer needs no module) |
+| `AMPLISEQ_MODULES` | 2.x: `Nextflow/25.10.6-eb` (loads Java); 3.x: `Java/21.0.11-bdist`. Apptainer needs no module |
+| `AMPLISEQ_NXF_LAUNCHER` | `SBDI/asv-portal/bin/nextflow` (3.x only) |
+| `AMPLISEQ_NXF_VER` | `26.10.8` (3.x only) |
 | `AMPLISEQ_PROFILE` | `naiss` |
 
 The `naiss` profile (nf-core/configs) submits each task to Slurm, billed to
@@ -138,11 +141,29 @@ ending in `-cpu`.
 `push` also copies `ampliseq/nextflow.config` if present; Nextflow reads it
 from the launch directory (e.g. for more memory for a process).
 
-Use ampliseq 2.18.0 (the portal needs `--sbdiexport`, removed in 3.0), also
-for COI. Older releases do not run on Arrhenius as they are: with the
-`apptainer` engine they pull Docker Hub images that have been removed, and
-2.12.0 also fails with Nextflow 25.10 and cannot download COIDB 221216 from
-`figshare.scilifelab.se`.
+Use ampliseq 2.18.0 or 3.x, also for COI. Older releases do not run on
+Arrhenius as they are: with the `apptainer` engine they pull Docker Hub
+images that have been removed, and 2.12.0 also fails with Nextflow 25.10 and
+cannot download COIDB 221216 from `figshare.scilifelab.se`.
+
+ampliseq 3.0 removed `--sbdiexport`, which wrote `results/SBDI/annotation.tsv`.
+For 3.x runs, `fetch` copies the taxonomy table (`dada2/` or `sintax/`), the
+reference description (`ref_taxonomy*.txt`) and `barrnap/summary.tsv` to
+`input/ampliseq/`, and `ampliseq-sbdi-annotation.R` builds the same table
+from them, following 2.18.0's `bin/sbdiexportreannotate.R`. One difference:
+for databases whose top rank is a domain (GTDB, SILVA; in 3.x also
+SBDI-GTDB), `kingdom` is the domain. The generator writes 3.x parameter names
+(`primer_fwd`, `primer_rev`, no `sbdiexport`) when a 3.x version is chosen.
+
+ampliseq 3.1 and later need Nextflow 26.04 or later, which Arrhenius has no
+module for. 3.x runs therefore use the official Nextflow launcher
+(`nextflow` from the Nextflow release on GitHub, 17 kB) in
+`asv-portal/bin/`, which downloads the version given in `NXF_VER` (about
+50 MB) to `NXF_HOME` on first use.
+
+All runs share one copy of the pipeline in `NXF_HOME`, checked out at the
+version of the latest `start`: do not start a run with another ampliseq
+version while one is running.
 
 **Troubleshooting**
 
