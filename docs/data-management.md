@@ -15,7 +15,7 @@ is described in the main [README](../README.md).
   resource, prepare the agreement, email the provider
 - [Archiving](#archiving): zip the upload and R scripts for reproducibility
 - [Publishing in the IPT and GBIF](#publishing-in-the-ipt-and-gbif): signed
-  agreement, finish metadata, publish, register, Bioatlas ingestion
+  agreement, finish metadata, publish, register
 - [Going public in the ASV portal](#going-public-in-the-asv-portal): make the
   dataset searchable, update stats and BLAST database
 - [Dataset exports](#dataset-exports): build the archive for the Download
@@ -62,12 +62,13 @@ folder per dataset, outside the repository:
    `change_value()` or `record_change()` (applied in the second pass).
    Corrections that must affect the annotation (e.g. ASVs to exclude) go in
    section 1 or the input data instead.
-4. **Annotate** on the HPC cluster, from the dataset folder:
+4. **Annotate** on the HPC cluster (Arrhenius; open the shared ssh
+   connection first, see the README), from the dataset folder:
    ```sh
    ampliseq-hpc.sh push     # copy params.yaml and fasta to the cluster
    ampliseq-hpc.sh start    # run ampliseq in a detached screen session
    ampliseq-hpc.sh status   # repeat until annotation.tsv is present
-   ampliseq-hpc.sh fetch    # copy annotation.tsv (and ASV_tax.*.tsv) to input/
+   ampliseq-hpc.sh fetch    # write input/annotation.tsv (and copy ASV_tax.*.tsv)
    ```
 5. **Second pass:** source the script again. It writes
    `output/<datasetID>-adm.tar.gz`, `output/changes.txt` and, if data were
@@ -138,15 +139,14 @@ Only when the metadata is complete and the agreement is signed:
 3. **Publish and register:** *Visibility → Public*, *Published Versions →
    Publish* (with a version note; review the report and DwC-A), then
    *Register*. Version notes can be edited later in the version history.
-4. **Bioatlas ingestion:** email the Bioatlas team and note the resource ID
-   (`drXXXX`) the dataset gets.
+   The SBDI portal shows GBIF data, so nothing more is needed for it.
 
 ### Going public in the ASV portal
 
-Once the dataset is in the Bioatlas, include it in BLAST, filter search,
+Once the dataset is published in GBIF, include it in BLAST, filter search,
 About stats and the Download page:
 ```sh
-make status pid=3 status=1 ruid=dr963 ipt=kth-2013-baltic-18s
+make status pid=3 status=1 ipt=kth-2013-baltic-18s
 make stats
 make blastdb
 ```
@@ -180,8 +180,8 @@ and the ASV portal.
 
 ## Maintaining imported data
 
-The ASV portal, IPT, GBIF and Bioatlas are not synced automatically;
-coordinate with the Bioatlas team before changing public data. Dataset pids
+The ASV portal and the IPT (and thereby GBIF and the SBDI portal) are not
+synced automatically: republish in the IPT after changing public data. Dataset pids
 are listed in `api.annotation_overview`.
 `scripts/check-event-location.sql` lists events without country or complete
 coordinates, which GBIF requires (run instructions in the file).
@@ -192,8 +192,7 @@ Edit data directly in the database, not via the dataset's R script. For a
 public dataset, then:
 1. Republish in the IPT with a version note.
 2. `make export ds="<pid>"` (and `make stats` / `make blastdb` if affected).
-3. Remind the Bioatlas team to re-ingest.
-4. Log the change in the post-import edit log (one row per IPT version).
+3. Log the change in the post-import edit log (one row per IPT version).
 
 To **replace** a dataset:
 1. [Delete](#data-deletions) it first; the importer keeps existing
@@ -212,7 +211,9 @@ reference database:
    ```sh
    make fasta ref="SBDI-GTDB-R07-RS207-1" target="16S rRNA"
    ```
-2. **Annotate** with [nf-core/ampliseq](https://nf-co.re/ampliseq).
+2. **Annotate** with [nf-core/ampliseq](https://nf-co.re/ampliseq), using
+   `ampliseq-hpc.sh` with
+   `AMPLISEQ_REMOTE_DIR=SBDI/asv-portal/annotation-updates`.
 3. **Add target prediction fields** with
    `scripts/processing/reannotation-processing.R` (also applies PR2/COIDB
    corrections) or by hand from `scripts/processing/output/reannotation.xlsx`.
@@ -233,7 +234,7 @@ reference database:
    make nomain
    make backup
    ```
-7. **Check** the Download page and remind the Bioatlas team to re-ingest.
+7. **Check** the Download page.
 
 ### Rebuilding the BLAST database
 

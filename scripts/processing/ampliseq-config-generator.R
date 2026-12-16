@@ -227,20 +227,25 @@ write_ampliseq_config <- function(dataset, dna, marker) {
   annotation <- select_annotation(query_annotation_overview(db_host), marker, preset)
   ampliseq_version <- choose_ampliseq_version(annotation)
 
+  # ampliseq 3.0 removed --sbdiexport (ampliseq-hpc.sh fetch builds the
+  # annotation table instead) and renamed the primer parameters
+  v3 <- as.integer(sub("\\..*", "", ampliseq_version)) >= 3
+  primers <- list(
+    get_primer(dna, "pcr_primer_forward"),
+    get_primer(dna, "pcr_primer_reverse")
+  )
+  names(primers) <- if (v3) c("primer_fwd", "primer_rev") else c("FW_primer", "RV_primer")
   params <- c(
     list(
       project = naiss_project,
       input_fasta = paste0(dataset_id, ".fasta"),
       outdir = "results",
-      skip_qiime = TRUE,
-      sbdiexport = TRUE
+      skip_qiime = TRUE
     ),
+    if (!v3) list(sbdiexport = TRUE),
     annotation_to_params(annotation),
     preset$options,
-    list(
-      FW_primer = get_primer(dna, "pcr_primer_forward"),
-      RV_primer = get_primer(dna, "pcr_primer_reverse")
-    )
+    primers
   )
 
   # The ampliseq version to run is kept as a comment, for use when starting the

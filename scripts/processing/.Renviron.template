@@ -8,8 +8,9 @@
 MOLMOD_DIR=/path/to/mol-mod
 
 # --- Taxonomic annotation (ampliseq on the HPC cluster) --------
-# Active NAISS compute project, billed for the cluster jobs (required)
-NAISS_PROJECT=naissYYYY-X-XXX
+# Active NAISS compute project, billed for the cluster jobs (required).
+# On Arrhenius, use the CPU account: the project ID with suffix -cpu
+NAISS_PROJECT=naissYYYY-X-XXX-cpu
 # ssh alias (in ~/.ssh/config) of the ASV portal server, used to read the
 # current annotation setup and existing values from the database
 # (optional; 'local' uses a local database copy)
