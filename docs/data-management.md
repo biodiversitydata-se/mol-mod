@@ -71,8 +71,9 @@ folder per dataset, outside the repository:
    ampliseq-hpc.sh fetch    # write input/annotation.tsv (and copy ASV_tax.*.tsv)
    ```
 5. **Second pass:** source the script again. It writes
-   `output/<datasetID>-adm.tar.gz`, `output/changes.txt` and, if data were
-   changed, `draft_changes_email.eml`.
+   `output/<datasetID>-adm.tar.gz`, `output/changes.txt`,
+   `output/taxonomy-check.txt` and, if data were changed,
+   `draft_changes_email.eml`.
 
 ### Importing
 

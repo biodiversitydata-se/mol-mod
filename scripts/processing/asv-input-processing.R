@@ -777,6 +777,10 @@ progress("16. Checks and change log")
 source(file.path(helper_dir, "output-checks.R"))
 check_output(dataset$datasetID)
 
+# Compare the provider's taxonomy with our annotation
+source(file.path(helper_dir, "taxonomy-check.R"))
+check_taxonomy(taxonomy_dt, annotation)
+
 # Check the final data again, after the fixes in section 14
 source(file.path(helper_dir, "submission-checks.R"))
 run_submission_checks(event, dna, asv, occurrence, marker)
