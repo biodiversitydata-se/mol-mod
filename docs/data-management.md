@@ -107,11 +107,15 @@ In the [IPT](https://www.gbif.se/ipt/) (see the
 2. **Create the resource**; short name = lowercase datasetID.
 3. **Map the fields.** For 18S, do **not** map `kingdom` and `phylum`
    (worse name matching).
-4. **Add the provider** as IPT user (*Manager without registration rights*).
-5. **Prepare the data-sharing agreement:** fill in only the highlighted
+4. **Set basic metadata:** title = `datasetName`, licence CC-BY 4.0; on
+   *Geographic*, *Taxonomic* and *Temporal Coverage* choose *Automatically
+   infer from source data* and save; under *Citations* turn auto-generation on.
+5. **Add the provider** as IPT user (*Manager without registration rights*),
+   or, if they already have an account, as resource manager only.
+6. **Prepare the data-sharing agreement:** fill in only the highlighted
    fields of the standard SBDI–GBIF Sweden agreement (dataset, organisation,
    licence, place and date, our signatory); never change its wording.
-6. **Email the provider** (draft from `scripts/processing/handover-email-generator.R`,
+7. **Email the provider** (draft from `scripts/processing/handover-email-generator.R`,
    run right after a second pass of the R script) with the agreement
    attached. They fill in the metadata and sign the agreement; their
    organisation must be a GBIF publisher.
