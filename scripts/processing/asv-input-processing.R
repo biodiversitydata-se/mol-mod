@@ -773,7 +773,7 @@ rm(list = setdiff(ls(), c(final_sheets, "helper_dir", "marker", "changes", "prog
                           "from_study", "study_fields", "taxonomy_dt")))
 
 ################################################################################
-# 16. Check output and draft provider email
+# 16. Check output and list changes
 ################################################################################
 
 progress("16. Checks and change log")
@@ -790,13 +790,6 @@ check_taxonomy(taxonomy_dt, annotation)
 source(file.path(helper_dir, "submission-checks.R"))
 run_submission_checks(event, dna, asv, occurrence, marker)
 
-# List the changes made to the provider's data, and draft an email asking the
-# provider to confirm them before import
+# List the changes made to the provider's data; they are included in the
+# handover email (handover-email-generator.R, run after import and IPT setup)
 write_changes()
-tryCatch(
-  source(file.path(helper_dir, "changes-email-generator.R")),
-  error = function(e) warning("Change email not drafted: ", conditionMessage(e))
-)
-
-# Draft the handover email to the provider once the IPT resource has been created
-# source(file.path(helper_dir, "handover-email-generator.R"))

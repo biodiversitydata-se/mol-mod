@@ -1,7 +1,6 @@
 # Log of changes made to the provider's data. Make corrections with
 # change_value() (or note other changes with record_change()), so that they are
-# listed in output/changes.txt and in the email asking the provider to confirm
-# them before import.
+# listed in output/changes.txt and in the handover email to the provider.
 
 library(data.table)
 

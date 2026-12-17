@@ -71,9 +71,8 @@ folder per dataset, outside the repository:
    ampliseq-hpc.sh fetch    # write input/annotation.tsv (and copy ASV_tax.*.tsv)
    ```
 5. **Second pass:** source the script again. It writes
-   `output/<datasetID>-adm.tar.gz`, `output/changes.txt`,
-   `output/taxonomy-check.txt` and, if data were changed,
-   `draft_changes_email.eml`.
+   `output/<datasetID>-adm.tar.gz`, `output/taxonomy-check.txt` and, if data
+   were changed, `output/changes.txt`.
 
 ### Importing
 
@@ -85,10 +84,10 @@ More options: `PARSER.add_argument` in `molmod/importer/importer.py`.
 
 1. **Dry-run** locally; fix validation errors and
    [target-prediction conflicts](#target-prediction-filtering).
-2. **Confirm changes:** send `draft_changes_email.eml` (Mac Mail: *Message →
-   Send Again*) and wait for the provider's agreement.
-3. **Import** on the server after `make backup`; the import ends by printing
-   the new pid. `make conflict-import`
+2. **Import** on the server after `make backup`; the import ends by printing
+   the new pid. The provider is told about the changes in the handover email;
+   if they object, correct the data in the database (see
+   [Edits after import](#edits-after-import)). `make conflict-import`
    imports despite conflicts; the affected ASVs keep their existing
    annotation until a [taxonomic update](#taxonomic-updates).
 
@@ -116,9 +115,9 @@ In the [IPT](https://www.gbif.se/ipt/) (see the
    fields of the standard SBDI–GBIF Sweden agreement (dataset, organisation,
    licence, place and date, our signatory); never change its wording.
 7. **Email the provider** (draft from `scripts/processing/handover-email-generator.R`,
-   run right after a second pass of the R script) with the agreement
-   attached. They fill in the metadata and sign the agreement; their
-   organisation must be a GBIF publisher.
+   run from the dataset folder; it lists the changes in `output/changes.txt`)
+   with the agreement attached. They check the changes, fill in the metadata
+   and sign the agreement; their organisation must be a GBIF publisher.
 
 ### Archiving
 
