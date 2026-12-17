@@ -54,8 +54,7 @@ generate_changes_email <- function(dataset, changes,
     "%dataset-file%" = orig_name,
     "%date-time%" = date_time,
     "%changes%" = paste(items, collapse = "\n"),
-    "%sender-name%" = sender_name,
-    "%sender-email%" = sender
+    "%sender-name%" = sender_name
   )
   email <- paste(readLines(template_file), collapse = "\n")
   for (i in seq_along(replacements)) {

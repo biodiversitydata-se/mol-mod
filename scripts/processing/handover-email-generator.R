@@ -48,8 +48,7 @@ generate_handover_email <- function(dataset, template_file = file.path(script_di
     "%provider-email%" = provider_email,
     "%resource-link%" = paste0(ipt_base_url, "/manage/resource.do?r=", dataset$datasetID),
     "%metadata-link%" = paste0(ipt_base_url, "/manage/resource.do?r=", dataset$datasetID, "#anchor-metadata"),
-    "%sender-name%" = sender_name,
-    "%sender-email%" = sender
+    "%sender-name%" = sender_name
   )
   email_template <- paste(readLines(template_file), collapse = "\n")
   for (i in 1:length(replacements)) {
