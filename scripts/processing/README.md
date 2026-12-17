@@ -93,6 +93,10 @@ or columns, duplicated IDs, ASVs with reads but no sequence).
 - **REVIEW**: new or unusual values to check by hand, e.g. primers, markers or
   institutions not yet in the database (with the organisation name from ROR),
   or columns that vary between samples where Excel autofill may have been used.
+- **OK**: passed checks worth confirming: the organisation name for the ROR ID,
+  and three random samples looked up in ENA (the run in `associatedSequences`
+  belongs to the sample in `materialSampleID`, and ENA's collection date and
+  coordinates match the event). A mismatch there is a WARN, e.g. shifted rows.
 
 In the second pass, `taxonomy-check.R` compares the provider's taxonomy with
 our annotation per rank (agreement where both are assigned, and ASVs that only
