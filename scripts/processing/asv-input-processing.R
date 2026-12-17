@@ -91,13 +91,36 @@ progress("3. Importing uploaded data")
 if (grepl("\\.xlsx$", uploaded_file, ignore.case = TRUE)) {
   sheets <- getSheetNames(uploaded_file)
 
-  for (sheet_name in sheets[sheets != "guide"]) {
-    assign(
-      gsub("-", "_", sheet_name),
-      data.table(read.xlsx(uploaded_file, sheet = sheet_name, detectDates = TRUE,
-                           sep.names = " "))
-    )
+  # Some writers (e.g. openpyxl) store characters such as µ and ° as numeric
+  # character references (&#181;), which Excel shows decoded but read.xlsx
+  # returns as is
+  decode_char_refs <- function(x) {
+    hit <- grepl("&#", x, fixed = TRUE)
+    if (!any(hit)) return(x)
+    x[hit] <- vapply(x[hit], function(s) {
+      m <- gregexpr("&#([0-9]+|[xX][0-9a-fA-F]+);", s)
+      regmatches(s, m) <- lapply(regmatches(s, m), function(refs) {
+        code <- gsub("^&#|;$", "", refs)
+        hex <- grepl("^[xX]", code)
+        num <- ifelse(hex, strtoi(sub("^[xX]", "", code), 16L), strtoi(code, 10L))
+        intToUtf8(num, multiple = TRUE)
+      })
+      s
+    }, character(1), USE.NAMES = FALSE)
+    x
   }
+
+  for (sheet_name in sheets[sheets != "guide"]) {
+    sheet <- data.table(read.xlsx(uploaded_file, sheet = sheet_name, detectDates = TRUE,
+                                  sep.names = " "))
+    setnames(sheet, decode_char_refs(names(sheet)))
+    chr_cols <- names(sheet)[vapply(sheet, is.character, logical(1))]
+    if (length(chr_cols) > 0) {
+      sheet[, (chr_cols) := lapply(.SD, decode_char_refs), .SDcols = chr_cols]
+    }
+    assign(gsub("-", "_", sheet_name), sheet)
+  }
+  rm(sheet, chr_cols)
 
 } else if (grepl("\\.(tar\\.gz|tgz)$", uploaded_file, ignore.case = TRUE)) {
 
