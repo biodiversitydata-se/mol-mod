@@ -19,6 +19,7 @@ describes the scripts, their setup and their checks.
 | `asv-db-query.R` | Read-only queries to the ASV portal database (sourced) |
 | `taxonomy-corrections.R`, `pr2-correction-lookup.tsv` | Fix genus/species splitting for PR2 and COIDB (sourced) |
 | `output-checks.R` | Compares counts across output tables (sourced) |
+| `taxonomy-check.R` | Compares the provider's taxonomy with our annotation (sourced) |
 | `handover-email-generator.R`, `handover-email-template.html` | Draft handover email to the data provider (call commented out in section 16; run once the IPT resource exists) |
 | `published-email-generator.R`, `published-email-template.html` | Draft email telling the provider the dataset is published, with GBIF (DOI) and ASV portal links (run after `make export`) |
 | `zip-ds.sh` | Archives imported datasets for reproducibility |
@@ -92,6 +93,15 @@ or columns, duplicated IDs, ASVs with reads but no sequence).
 - **REVIEW**: new or unusual values to check by hand, e.g. primers, markers or
   institutions not yet in the database (with the organisation name from ROR),
   or columns that vary between samples where Excel autofill may have been used.
+
+In the second pass, `taxonomy-check.R` compares the provider's taxonomy with
+our annotation per rank (agreement where both are assigned, and ASVs that only
+one side assigned) and lists the most common disagreements, in
+`output/taxonomy-check.txt`. There are no fixed limits: as a guide, expect
+near-complete agreement at kingdom and phylum, fewer of our assignments at low
+ranks (classifier confidence cut-offs), and differences in naming. Many
+disagreements at high ranks may point to a wrong marker, reference database
+or settings.
 
 Correct the data in section 14 with
 `change_value(table, field, old, new, reason)`, e.g.
