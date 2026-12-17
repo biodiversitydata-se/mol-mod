@@ -430,13 +430,18 @@ progress("8. Building emof")
 extra_cols <- setdiff(names(Samples), event_std)
 
 if (length(extra_cols) > 0) {
+  # measurementValue is text; converting first avoids melt's coercion warning
+  # when numeric and text columns are mixed
+  emof_wide <- Samples[, c("eventID", extra_cols), with = FALSE]
+  emof_wide[, (extra_cols) := lapply(.SD, as.character), .SDcols = extra_cols]
   emof <- melt(
-    Samples[, c("eventID", extra_cols), with = FALSE],
+    emof_wide,
     id.vars = "eventID",
     variable.name = "measurementType",
     value.name = "measurementValue",
     variable.factor = FALSE
   )
+  rm(emof_wide)
 
   emof <- emof[!is.na(measurementValue) & measurementValue != ""]
 
