@@ -430,13 +430,18 @@ progress("8. Building emof")
 extra_cols <- setdiff(names(Samples), event_std)
 
 if (length(extra_cols) > 0) {
+  # measurementValue is text; converting first avoids melt's coercion warning
+  # when numeric and text columns are mixed
+  emof_wide <- Samples[, c("eventID", extra_cols), with = FALSE]
+  emof_wide[, (extra_cols) := lapply(.SD, as.character), .SDcols = extra_cols]
   emof <- melt(
-    Samples[, c("eventID", extra_cols), with = FALSE],
+    emof_wide,
     id.vars = "eventID",
     variable.name = "measurementType",
     value.name = "measurementValue",
     variable.factor = FALSE
   )
+  rm(emof_wide)
 
   emof <- emof[!is.na(measurementValue) & measurementValue != ""]
 
@@ -765,10 +770,10 @@ print(paste("Deleted ASV without occurrences:", del_asv_no))
 # needs
 rm(list = setdiff(ls(), c(final_sheets, "helper_dir", "marker", "changes", "progress",
                           "write_changes", "change_sheet", "change_rows",
-                          "from_study", "study_fields")))
+                          "from_study", "study_fields", "taxonomy_dt")))
 
 ################################################################################
-# 16. Check output and draft provider email
+# 16. Check output and list changes
 ################################################################################
 
 progress("16. Checks and change log")
@@ -785,13 +790,6 @@ check_taxonomy(taxonomy_dt, annotation)
 source(file.path(helper_dir, "submission-checks.R"))
 run_submission_checks(event, dna, asv, occurrence, marker)
 
-# List the changes made to the provider's data, and draft an email asking the
-# provider to confirm them before import
+# List the changes made to the provider's data; they are included in the
+# handover email (handover-email-generator.R, run after import and IPT setup)
 write_changes()
-tryCatch(
-  source(file.path(helper_dir, "changes-email-generator.R")),
-  error = function(e) warning("Change email not drafted: ", conditionMessage(e))
-)
-
-# Draft the handover email to the provider once the IPT resource has been created
-# source(file.path(helper_dir, "handover-email-generator.R"))

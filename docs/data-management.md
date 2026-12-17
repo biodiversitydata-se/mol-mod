@@ -71,9 +71,8 @@ folder per dataset, outside the repository:
    ampliseq-hpc.sh fetch    # write input/annotation.tsv (and copy ASV_tax.*.tsv)
    ```
 5. **Second pass:** source the script again. It writes
-   `output/<datasetID>-adm.tar.gz`, `output/changes.txt`,
-   `output/taxonomy-check.txt` and, if data were changed,
-   `draft_changes_email.eml`.
+   `output/<datasetID>-adm.tar.gz`, `output/taxonomy-check.txt` and, if data
+   were changed, `output/changes.txt`.
 
 ### Importing
 
@@ -85,10 +84,10 @@ More options: `PARSER.add_argument` in `molmod/importer/importer.py`.
 
 1. **Dry-run** locally; fix validation errors and
    [target-prediction conflicts](#target-prediction-filtering).
-2. **Confirm changes:** send `draft_changes_email.eml` (Mac Mail: *Message →
-   Send Again*) and wait for the provider's agreement.
-3. **Import** on the server after `make backup`; the import ends by printing
-   the new pid. `make conflict-import`
+2. **Import** on the server after `make backup`; the import ends by printing
+   the new pid. The provider is told about the changes in the handover email;
+   if they object, correct the data in the database (see
+   [Edits after import](#edits-after-import)). `make conflict-import`
    imports despite conflicts; the affected ASVs keep their existing
    annotation until a [taxonomic update](#taxonomic-updates).
 
@@ -107,14 +106,18 @@ In the [IPT](https://www.gbif.se/ipt/) (see the
 2. **Create the resource**; short name = lowercase datasetID.
 3. **Map the fields.** For 18S, do **not** map `kingdom` and `phylum`
    (worse name matching).
-4. **Add the provider** as IPT user (*Manager without registration rights*).
-5. **Prepare the data-sharing agreement:** fill in only the highlighted
+4. **Set basic metadata:** title = `datasetName`, licence CC-BY 4.0; on
+   *Geographic*, *Taxonomic* and *Temporal Coverage* choose *Automatically
+   infer from source data* and save; under *Citations* turn auto-generation on.
+5. **Add the provider** as IPT user (*Manager without registration rights*),
+   or, if they already have an account, as resource manager only.
+6. **Prepare the data-sharing agreement:** fill in only the highlighted
    fields of the standard SBDI–GBIF Sweden agreement (dataset, organisation,
    licence, place and date, our signatory); never change its wording.
-6. **Email the provider** (draft from `scripts/processing/handover-email-generator.R`,
-   run right after a second pass of the R script) with the agreement
-   attached. They fill in the metadata and sign the agreement; their
-   organisation must be a GBIF publisher.
+7. **Email the provider** (draft from `scripts/processing/handover-email-generator.R`,
+   run from the dataset folder; it lists the changes in `output/changes.txt`)
+   with the agreement attached. They check the changes, fill in the metadata
+   and sign the agreement; their organisation must be a GBIF publisher.
 
 ### Archiving
 

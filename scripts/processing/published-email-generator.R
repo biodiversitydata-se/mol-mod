@@ -87,8 +87,7 @@ generate_published_email <- function(ipt_resource_id = tolower(basename(getwd())
     "%doi-link%" = paste0("https://doi.org/", gbif$doi),
     "%portal-link%" = portal_url,
     "%download-link%" = paste0(portal_url, "/download"),
-    "%sender-name%" = sender_name,
-    "%sender-email%" = sender
+    "%sender-name%" = sender_name
   )
   body <- paste(readLines(template_file, encoding = "UTF-8"), collapse = "\n")
   for (key in names(replacements)) {
