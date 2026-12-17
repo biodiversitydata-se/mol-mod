@@ -4,8 +4,10 @@
 # listed in output/submission-checks.txt for you to review.
 #   WARN    probably wrong
 #   REVIEW  new or unusual value, check by hand
+#   OK      check passed, listed so that you can confirm it
 # Marker, primer and institution values are compared with those already in the
-# ASV portal database, and new institution IDs are looked up in ROR.
+# ASV portal database, the institution ID is looked up in ROR, and a few random
+# samples are compared with ENA.
 # Errors that rule out a valid import stop asv-input-processing.R instead.
 
 library(data.table)
@@ -169,6 +171,87 @@ check_sheet_ids <- function(Samples, Taxonomy, ASV_table) {
   rbindlist(out)
 }
 
+# Look up a few random samples in ENA: the run in associatedSequences should
+# belong to the sample in materialSampleID, and ENA's collection date and
+# coordinates should match the event. Catches shifted or mixed-up rows.
+check_ena_samples <- function(event, n = 3) {
+  out <- list()
+  add <- function(level, message) {
+    out[[length(out) + 1]] <<- data.table(level = level, check = "ENA", message = message,
+                                          fix = "")
+  }
+  acc <- function(x) trimws(sub(".*/", "", as.character(x)))
+  ev <- copy(event)
+  for (col in c("materialSampleID", "associatedSequences")) {
+    if (!col %in% names(ev)) ev[, (col) := NA_character_]
+  }
+  ev <- ev[!is.na(materialSampleID) | !is.na(associatedSequences)]
+  if (nrow(ev) == 0) return(NULL)
+  ev <- ev[sample(.N, min(n, .N))]
+  ena <- function(query) {
+    old <- options(timeout = 15)
+    on.exit(options(old))
+    tryCatch(
+      fread(paste0("https://www.ebi.ac.uk/ena/portal/api/", query,
+                   "&fields=sample_accession,secondary_sample_accession,collection_date,lat,lon",
+                   "&format=tsv"), colClasses = "character"),
+      error = function(e) NULL, warning = function(w) NULL
+    )
+  }
+  ok <- character()
+  for (i in seq_len(nrow(ev))) {
+    e <- ev[i]
+    sample_id <- acc(e$materialSampleID)
+    run_id <- acc(e$associatedSequences)
+    hit <- if (!is.na(run_id)) {
+      ena(paste0("filereport?result=read_run&accession=", run_id))
+    } else {
+      ena(paste0("search?result=sample&query=sample_accession%3D%22", sample_id,
+                 "%22%20OR%20secondary_sample_accession%3D%22", sample_id, "%22"))
+    }
+    label <- sprintf("%s (%s)", e$eventID, if (!is.na(run_id)) run_id else sample_id)
+    if (is.null(hit) || nrow(hit) == 0) {
+      add("WARN", sprintf("%s not found in ENA (or ENA not reachable)", label))
+      next
+    }
+    hit <- hit[1]
+    problems <- character()
+    if (!is.na(run_id) && !is.na(sample_id) &&
+        !sample_id %in% c(hit$sample_accession, hit$secondary_sample_accession)) {
+      problems <- c(problems, sprintf("run belongs to sample %s, not %s",
+                                      hit$sample_accession, sample_id))
+    }
+    # ENA's date may be the start, end or a date within the event's interval
+    ev_dates <- as.character(strsplit(as.character(e$eventDate), "/")[[1]])
+    if (nzchar(hit$collection_date) && length(ev_dates) > 0 && !is.na(ev_dates[1])) {
+      d <- substr(hit$collection_date, 1, 10)
+      within <- if (length(ev_dates) == 2) d >= ev_dates[1] & d <= ev_dates[2] else FALSE
+      if (!(d %in% ev_dates || within)) {
+        problems <- c(problems, sprintf("ENA collection date %s, eventDate %s",
+                                        hit$collection_date, e$eventDate))
+      }
+    }
+    lat <- suppressWarnings(as.numeric(hit$lat))
+    lon <- suppressWarnings(as.numeric(hit$lon))
+    if (!is.na(lat) && !is.na(lon) &&
+        (abs(lat - as.numeric(e$decimalLatitude)) > 0.01 ||
+         abs(lon - as.numeric(e$decimalLongitude)) > 0.01)) {
+      problems <- c(problems, sprintf("ENA coordinates %s, %s, event %s, %s",
+                                      hit$lat, hit$lon, e$decimalLatitude, e$decimalLongitude))
+    }
+    if (length(problems) > 0) {
+      add("WARN", sprintf("%s: %s", label, paste(problems, collapse = "; ")))
+    } else {
+      ok <- c(ok, e$eventID)
+    }
+  }
+  if (length(ok) > 0) {
+    add("OK", sprintf("Random samples match ENA (run, sample, date, coordinates where given): %s",
+                      paste(ok, collapse = ", ")))
+  }
+  rbindlist(out)
+}
+
 run_submission_checks <- function(event, dna, asv, occurrence, marker,
                                 Samples = NULL, Taxonomy = NULL, ASV_table = NULL,
                                 file = "output/submission-checks.txt") {
@@ -239,8 +322,14 @@ run_submission_checks <- function(event, dna, asv, occurrence, marker,
                              c("institutionCode", "institutionID"),
                              c("institution code", "institution ID"))
   findings[[length(findings) + 1]] <- inst_finding
-  if (!is.null(inst_finding) && !is.na(inst_id) && grepl("ror.org", inst_id)) {
-    add("REVIEW", "institution", sprintf("ROR %s is '%s'", inst_id, ror_name(inst_id)))
+  if (!is.na(inst_id) && grepl("ror.org", inst_id)) {
+    org <- ror_name(inst_id)
+    if (is.na(org)) {
+      add("WARN", "institution", sprintf("ROR ID %s could not be resolved", inst_id))
+    } else {
+      add(if (is.null(inst_finding)) "OK" else "REVIEW", "institution",
+          sprintf("ROR %s is '%s' (institutionCode '%s')", inst_id, org, inst_code))
+    }
   }
 
   # --- Samples: values that should be the same, IDs that should be unique ---
@@ -341,6 +430,9 @@ run_submission_checks <- function(event, dna, asv, occurrence, marker,
     }
   }
 
+  # --- A few random samples, compared with ENA -----------------------------
+  findings[[length(findings) + 1]] <- check_ena_samples(event)
+
   # --- Report ----------------------------------------------------------------
   report <- rbindlist(findings)
   if (nrow(report) == 0) {
@@ -348,7 +440,7 @@ run_submission_checks <- function(event, dna, asv, occurrence, marker,
     if (file.exists(file)) file.remove(file)
     return(invisible(report))
   }
-  report <- report[order(match(level, c("WARN", "REVIEW")))]
+  report <- report[order(match(level, c("WARN", "REVIEW", "OK")))]
   lines <- report[, sprintf("%-6s %-15s %s", level, check, message)]
   # Drop repeated suggestions for the same change (same table, field, old, new)
   fixes <- report[fix != "", fix]
@@ -359,7 +451,7 @@ run_submission_checks <- function(event, dna, asv, occurrence, marker,
   fixes <- fixes[!duplicated(vapply(fixes, key_of, character(1)))]
   if (length(fixes) > 0) {
     lines <- c(lines, "", "Fix in section 14 with change_value(), e.g.:", fixes)
-  } else {
+  } else if (any(report$level != "OK")) {
     lines <- c(lines, "", "Fix in section 14 with change_value().")
   }
   writeLines(lines, file)
