@@ -765,7 +765,7 @@ print(paste("Deleted ASV without occurrences:", del_asv_no))
 # needs
 rm(list = setdiff(ls(), c(final_sheets, "helper_dir", "marker", "changes", "progress",
                           "write_changes", "change_sheet", "change_rows",
-                          "from_study", "study_fields")))
+                          "from_study", "study_fields", "taxonomy_dt")))
 
 ################################################################################
 # 16. Check output and draft provider email
