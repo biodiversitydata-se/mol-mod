@@ -31,14 +31,28 @@ script_dir <- local({
   "."
 })
 
-# Dataset UUID (from the EML packageId) and title, as published in the IPT
+# GBIF dataset key from the IPT inventory, or NULL. The inventory lists the
+# key as soon as the resource is registered, whereas the EML only includes it
+# from the next publication.
+get_gbif_key_from_ipt <- function(ipt_resource_id) {
+  url <- paste0(ipt_base_url, "/inventory/dataset")
+  inv <- tryCatch(jsonlite::fromJSON(url)$registeredResources,
+                  error = function(e) stop("Could not read IPT inventory from ", url))
+  hit <- endsWith(inv$eml, paste0("r=", ipt_resource_id))
+  if (!any(hit)) return(NULL)
+  inv$gbifKey[hit][1]
+}
+
+# Dataset UUID: from the EML packageId or, for a first version published
+# before GBIF registration, from the IPT inventory
 get_ipt_info <- function(ipt_resource_id) {
   url <- paste0(ipt_base_url, "/eml.do?r=", ipt_resource_id)
   eml <- tryCatch(paste(readLines(url, warn = FALSE, encoding = "UTF-8"), collapse = "\n"),
                   error = function(e) stop("Could not read EML from ", url))
   package_id <- regmatches(eml, regexpr('packageId="[^"]*"', eml))
   uuid <- regmatches(package_id, regexpr(uuid_re, package_id))
-  if (length(uuid) == 0) stop("No dataset UUID in the EML of ", ipt_resource_id)
+  if (length(uuid) == 0) uuid <- get_gbif_key_from_ipt(ipt_resource_id)
+  if (length(uuid) == 0) stop("No GBIF dataset key for ", ipt_resource_id, " (registered?)")
   uuid
 }
 
